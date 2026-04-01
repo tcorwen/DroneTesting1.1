@@ -1,0 +1,145 @@
+#include <SPI.h>
+
+#define MPU9250_CS 19
+
+bool sensorConnected = false;
+
+void setup()
+{
+  Serial.begin(115200);
+  while (!Serial && millis() < 5000)
+    ;
+
+  Serial.println("MPU9250 Continuous Connection Test");
+  Serial.println("===================================\n");
+
+  pinMode(MPU9250_CS, OUTPUT);
+  digitalWrite(MPU9250_CS, HIGH);
+
+  SPI1.setMOSI(26);
+  SPI1.setMISO(39);
+  SPI1.setSCK(27);
+  SPI1.begin();
+
+  delay(100);
+}
+
+void loop()
+{
+  // Check connection
+  digitalWrite(MPU9250_CS, LOW);
+  SPI1.transfer(0x75 | 0x80);
+  uint8_t whoAmI = SPI1.transfer(0x00);
+  digitalWrite(MPU9250_CS, HIGH);
+
+  // Connection status changed
+  if ((whoAmI == 0x71 || whoAmI == 0x73) && !sensorConnected)
+  {
+    // Just connected
+    sensorConnected = true;
+    Serial.println("\n*** MPU9250 CONNECTED! ***");
+    Serial.print("WHO_AM_I: 0x");
+    Serial.println(whoAmI, HEX);
+
+    // Wake up sensor
+    digitalWrite(MPU9250_CS, LOW);
+    SPI1.transfer(0x6B);
+    SPI1.transfer(0x00);
+    digitalWrite(MPU9250_CS, HIGH);
+    delay(100);
+
+    Serial.println("Reading data...\n");
+  }
+  else if ((whoAmI != 0x71 && whoAmI != 0x73) && sensorConnected)
+  {
+    // Just disconnected
+    sensorConnected = false;
+    Serial.println("\n*** MPU9250 DISCONNECTED! ***");
+    Serial.print("WHO_AM_I: 0x");
+    Serial.println(whoAmI, HEX);
+    Serial.println("Waiting for connection...\n");
+  }
+
+  // If connected, read and display data
+  if (sensorConnected)
+  {
+    // Read Accel X
+    digitalWrite(MPU9250_CS, LOW);
+    SPI1.transfer(0x3B | 0x80);
+    uint8_t axh = SPI1.transfer(0x00);
+    uint8_t axl = SPI1.transfer(0x00);
+    digitalWrite(MPU9250_CS, HIGH);
+    int16_t accelX = (axh << 8) | axl;
+
+    // Read Accel Y
+    digitalWrite(MPU9250_CS, LOW);
+    SPI1.transfer(0x3D | 0x80);
+    uint8_t ayh = SPI1.transfer(0x00);
+    uint8_t ayl = SPI1.transfer(0x00);
+    digitalWrite(MPU9250_CS, HIGH);
+    int16_t accelY = (ayh << 8) | ayl;
+
+    // Read Accel Z
+    digitalWrite(MPU9250_CS, LOW);
+    SPI1.transfer(0x3F | 0x80);
+    uint8_t azh = SPI1.transfer(0x00);
+    uint8_t azl = SPI1.transfer(0x00);
+    digitalWrite(MPU9250_CS, HIGH);
+    int16_t accelZ = (azh << 8) | azl;
+
+    // Read Gyro X
+    digitalWrite(MPU9250_CS, LOW);
+    SPI1.transfer(0x43 | 0x80);
+    uint8_t gxh = SPI1.transfer(0x00);
+    uint8_t gxl = SPI1.transfer(0x00);
+    digitalWrite(MPU9250_CS, HIGH);
+    int16_t gyroX = (gxh << 8) | gxl;
+
+    // Read Gyro Y
+    digitalWrite(MPU9250_CS, LOW);
+    SPI1.transfer(0x45 | 0x80);
+    uint8_t gyh = SPI1.transfer(0x00);
+    uint8_t gyl = SPI1.transfer(0x00);
+    digitalWrite(MPU9250_CS, HIGH);
+    int16_t gyroY = (gyh << 8) | gyl;
+
+    // Read Gyro Z
+    digitalWrite(MPU9250_CS, LOW);
+    SPI1.transfer(0x47 | 0x80);
+    uint8_t gzh = SPI1.transfer(0x00);
+    uint8_t gzl = SPI1.transfer(0x00);
+    digitalWrite(MPU9250_CS, HIGH);
+    int16_t gyroZ = (gzh << 8) | gzl;
+
+    // Convert and print
+    float ax = accelX / 16384.0;
+    float ay = accelY / 16384.0;
+    float az = accelZ / 16384.0;
+
+    float gx = gyroX / 131.0;
+    float gy = gyroY / 131.0;
+    float gz = gyroZ / 131.0;
+
+    Serial.print("A: X=");
+    Serial.print(ax, 2);
+    Serial.print(" Y=");
+    Serial.print(ay, 2);
+    Serial.print(" Z=");
+    Serial.print(az, 2);
+
+    Serial.print("  |  G: X=");
+    Serial.print(gx, 1);
+    Serial.print(" Y=");
+    Serial.print(gy, 1);
+    Serial.print(" Z=");
+    Serial.println(gz, 1);
+
+    delay(100);
+  }
+  else
+  {
+    // Not connected - check again in 500ms
+    Serial.print(".");
+    delay(500);
+  }
+}
